@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>오즈의 마법사: 소원의 성 여정</title>
+    <title>오즈의 마법사: 소원의 성 여정 (스토리판)</title>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
     <style>
         body { margin: 0; background-color: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
@@ -14,7 +14,7 @@
 <div id="game-container"></div>
 
 <script>
-// --- [ 전역 게임 상태 ] ---
+// --- [ 전역 게임 상태 및 시나리오 데이터 ] ---
 let gameData = {
     currentStage: 1,
     hasTinman: false,
@@ -23,28 +23,150 @@ let gameData = {
     bossHp: 3
 };
 
-// --- [ UI Scene: 알림 NPC & 대사창 ] ---
+// 스테이지별 전개될 구체적인 스토리 라인
+const storyScripts = {
+    Stage1: [
+        { name: "알림 NPC", text: "준, 조심해! 저기 숲속에 녹슨 채 멈춰 서 있는 건 양철 나무꾼이야." },
+        { name: "준", text: "오래 방치되어 있었나 봐요... 많이 뻑뻑하시죠? 제 기름을 나누어 드릴게요." },
+        { name: "양철", text: "끼익... 앗, 몸이 움직여요! 고마워요 준. 제겐 심장이 없지만, 당신의 따뜻함은 느껴지네요. 저도 소원의 성으로 동료로서 함께 갈래요!" }
+    ],
+    Stage2: [
+        { name: "양철", text: "준, 이 앞은 오즈가 쳐둔 빽빽한 마법 미로예요. 벽에 부딪히면 시공간이 뒤틀려 처음으로 튕겨 나간대요." },
+        { name: "준", text: "겁먹을 필요 없어요 양철 씨. 우리가 힘을 합치면 출구(노란 구역)를 찾을 수 있을 거예요. 조심히 전진하죠!" }
+    ],
+    Stage3: [
+        { name: "맥스", text: "하하하! 붉은 화산 앞까지 용케 기어왔군, 꼬맹이 준!" },
+        { name: "버튼", text: "여기서부턴 우리 구역이야! 소원권은 맥스와 내 차지라고. 지나가고 싶다면 우리와의 순발력 대결에서 이겨보시지!" },
+        { name: "준", text: "정정당당하게 승부해요! 화면에 집중하자..." }
+    ],
+    Stage4: [
+        { name: "알림 NPC", text: "여기서부턴 발을 헛디디면 끝장인 펄펄 끓는 용암 지대야!" },
+        { name: "양철", text: "준, 걱정 마세요. 제가 무거운 신체를 이용해 아래쪽 발판들을 딛고 버텨볼게요. 타이밍에 맞춰 위쪽 갈색 발판들을 밟고 타이밍 좋게 점프하세요!" }
+    ],
+    Stage5: [
+        { name: "맥스", text: "치사하게 먼저 출발한다! 잘 있어라 멍청이들아!" },
+        { name: "버튼", text: "크크크, 낙오자는 용암 구덩이에나 빠지라고!" },
+        { name: "준", text: "새치기라니 비겁해요! 양철 씨, 어서 뛰어오세요! 저 녀석들보다 먼저 탈출해야 해요!" }
+    ],
+    Stage6: [
+        { name: "알림 NPC", text: "성벽 외곽에 도달했어. 하지만 성문이 단단히 잠겨 있네?" },
+        { name: "준", text: "벽면에 이상한 홈이 파여 있어요. 모양이 딱 카드 크기인데요?" },
+        { name: "알림 NPC", text: "맞아. 오즈가 주변에 숨겨둔 5장의 마법 카드를 모두 모아 홈에 꽂아야 성문 안으로 진입할 수 있어. 서둘러!" }
+    ],
+    Stage7: [
+        { name: "버튼", text: "끈질긴 녀석들, 여기까지 쫓아오다니! 하지만 여긴 서쪽 마녀의 영역이다!" },
+        { name: "맥스", text: "날개 달린 원숭이 군단이여, 저 녀석들에게 매서운 레이저 공격을 퍼부어라!!" },
+        { name: "준", text: "으악, 하늘에서 레이저가 떨어져요! 양철 씨, 좌우로 무빙하면서 10초만 견뎌내요!" }
+    ],
+    Stage8: [
+        { name: "준", text: "휴, 간신히 성 안 정원까지 들어왔어요. 그런데 본성으로 들어가는 문이 또 잠겨 있네요." },
+        { name: "알림 NPC", text: "정원 수풀 사이에 오즈가 숨겨둔 황금 열쇠 5개가 흩어져 있어. 마법 조작으로 주변을 샅샅이 뒤져봐!" }
+    ],
+    Stage9: [
+        { name: "양철", text: "쉿, 준! 정면에 오즈의 성을 지키는 거대한 병사가 순찰 중이에요." },
+        { name: "준", text: "병사의 시야(빨간 원)에 닿으면 즉시 감옥으로 연행될 거예요. 조용히 숨 죽여서 뒤편에 있는 보물상자를 획득해요." }
+    ],
+    Stage10: [
+        { name: "마법사 오즈", text: "과연 여기까지 도달했구나, 준과 양철이여. 너희의 간절함을 증명해 보아라!" },
+        { name: "준", text: "제 소원을 위해 물러서지 않겠어요! 양철 씨, 갑니다!" },
+        { name: "마법사 오즈", text: "나의 공중 마법을 버텨내고 내 머리 위를 정확히 3번 강습해 보아라!" }
+    ]
+};
+
+// --- [ UI Scene: 스토리 대사창 및 점수판 ] ---
 class UIScene extends Phaser.Scene {
     constructor() { super({ key: 'UIScene' }); }
 
     create() {
-        this.add.rectangle(400, 50, 780, 80, 0x000000, 0.7).setStrokeStyle(2, 0xffffff);
-        this.npcText = this.add.text(30, 30, '', { fontSize: '18px', fill: '#fff', wordWrap: { width: 740 } });
+        // 하단 대사창 베이스 박스
+        this.dialogueBox = this.add.rectangle(400, 500, 760, 140, 0x000000, 0.85).setStrokeStyle(3, 0xffffff);
+        this.nameText = this.add.text(60, 445, '', { fontSize: '20px', fill: '#00ffff', fontStyle: 'bold' });
+        this.messageText = this.add.text(60, 485, '', { fontSize: '18px', fill: '#ffffff', wordWrap: { width: 680 } });
         
-        this.statusText = this.add.text(640, 100, '', { fontSize: '16px', fill: '#ffff00' });
+        // 도움말 안내 텍스트
+        this.hintText = this.add.text(650, 555, '[Space] 넘기기', { fontSize: '12px', fill: '#aaaaaa' });
+
+        // 대사창 임시 숨김 처리
+        this.setDialogueVisible(false);
+
+        // 우측 상단 인게임 스탯 세팅
+        this.statusText = this.add.text(630, 30, '', { fontSize: '16px', fill: '#ffff00', fontStyle: 'bold' });
         this.updateStatus();
         
-        // UI 세팅 완료 후 1스테이지 실행
+        // 입력 등록
+        this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+        
+        // 씬 로드 완료 후 1스테이지 기동
         this.scene.launch('Stage1');
     }
 
-    setDialogue(text) {
-        if (this.npcText) this.npcText.setText(`[알림 NPC]: ${text}`);
+    setDialogueVisible(visible) {
+        this.dialogueBox.setVisible(visible);
+        this.nameText.setVisible(visible);
+        this.messageText.setVisible(visible);
+        this.hintText.setVisible(visible);
+    }
+
+    // 대사 시스템 타이핑 연출 기능 핵심 함수
+    startDialogue(script, onComplete) {
+        this.setDialogueVisible(true);
+        this.queue = [...script];
+        this.onComplete = onComplete;
+        this.isTyping = false;
+        this.typingEvent = null;
+        
+        this.showNextLine();
+
+        // 기존 스페이스 이벤트 제거 후 재생성 (중복 버그 방지)
+        this.spaceKey.removeAllListeners();
+        this.spaceKey.on('down', () => {
+            if (this.isTyping) {
+                // 타이핑 중 스페이스를 누르면 대사 통째로 즉시 출력
+                if (this.typingEvent) this.typingEvent.destroy();
+                this.messageText.setText(this.currentText);
+                this.isTyping = false;
+            } else {
+                this.showNextLine();
+            }
+        });
+    }
+
+    showNextLine() {
+        if (this.queue.length === 0) {
+            this.setDialogueVisible(false);
+            this.spaceKey.removeAllListeners(); // 대사 종료 시 스페이스 권한 반납
+            if (this.onComplete) this.onComplete();
+            return;
+        }
+
+        let line = this.queue.shift();
+        this.nameText.setText(`■ ${line.name}`);
+        this.currentText = line.text;
+        this.isTyping = true;
+
+        let charIndex = 0;
+        this.messageText.setText('');
+
+        if (this.typingEvent) this.typingEvent.destroy();
+        
+        // 한 글자씩 출력되는 텍스트 타이핑 연출 효과
+        this.typingEvent = this.time.addEvent({
+            delay: 40,
+            callback: () => {
+                charIndex++;
+                this.messageText.setText(this.currentText.substr(0, charIndex));
+                if (charIndex >= this.currentText.length) {
+                    this.isTyping = false;
+                    this.typingEvent.destroy();
+                }
+            },
+            repeat: this.currentText.length - 1
+        });
     }
 
     updateStatus() {
         if (this.statusText) {
-            this.statusText.setText(`스테이지: ${gameData.currentStage}/10\nHP: ${gameData.currentStage === 10 ? gameData.bossHp : gameData.hp}`);
+            this.statusText.setText(`STAGE: ${gameData.currentStage}/10 \nHP: ${gameData.currentStage === 10 ? gameData.bossHp : gameData.hp}`);
         }
     }
 }
@@ -53,15 +175,38 @@ class UIScene extends Phaser.Scene {
 class BaseStage extends Phaser.Scene {
     constructor(key) { super(key); }
 
+    init() {
+        this.isDialogueActive = true; // 대사 중 조작 차단 플래그
+    }
+
+    // [이미지 교체용 템플릿 정보]
+    // 나중에 이미지를 얹고 싶다면 여기에 아래처럼 추가하면 됩니다.
+    preload() {
+        // this.load.image('player', 'assets/jun_sprite.png');
+        // this.load.image('tinman', 'assets/tinman_sprite.png');
+    }
+
     create() {
         this.ui = this.scene.get('UIScene');
         this.setupBackground();
         this.setupPlayer();
         this.createStageContent();
-        if (this.ui) this.ui.updateStatus();
+        
+        if (this.ui) {
+            this.ui.updateStatus();
+            // 각 씬 진입 시 등록된 전용 스토리 데이터 출력 시작
+            this.ui.startDialogue(storyScripts[this.sys.config.key], () => {
+                this.isDialogueActive = false; // 대사 종료 시 조작 해제
+                this.onStoryComplete();
+            });
+        }
     }
 
     update() {
+        if (this.isDialogueActive) {
+            if(this.jun && this.jun.body) this.jun.body.setVelocity(0);
+            return; 
+        }
         this.handlePlayerMovement();
         this.updateStage();
     }
@@ -71,16 +216,17 @@ class BaseStage extends Phaser.Scene {
     }
 
     setupPlayer() {
-        // 준 생성 및 물리 등록
-        this.jun = this.add.rectangle(100, 500, 32, 48, 0x0000ff);
+        // [이미지 교체용] 나중에 사각형 대신 아래 코드로 교체하면 됩니다.
+        // this.jun = this.physics.add.sprite(100, 350, 'player');
+        
+        this.jun = this.add.rectangle(100, 350, 32, 48, 0x0000ff); // 준 (파란색)
         this.physics.add.existing(this.jun);
         this.jun.body.setCollideWorldBounds(true);
         
         this.cursors = this.input.keyboard.createCursorKeys();
         
-        // 양철이 동료 합류 여부 체크
         if (gameData.hasTinman) {
-            this.tinman = this.add.rectangle(70, 500, 32, 48, 0xaaaaaa);
+            this.tinman = this.add.rectangle(70, 350, 32, 48, 0xaaaaaa); // 양철 (회색)
             this.physics.add.existing(this.tinman);
             this.tinman.body.setAllowGravity(false);
         }
@@ -89,6 +235,7 @@ class BaseStage extends Phaser.Scene {
     handlePlayerMovement() {
         if (!this.jun || !this.jun.body) return;
 
+        // 가로 스크롤 기본 중력 액션 조작
         if (this.cursors.left.isDown) {
             this.jun.body.setVelocityX(-200);
         } else if (this.cursors.right.isDown) {
@@ -98,11 +245,12 @@ class BaseStage extends Phaser.Scene {
         }
 
         if (this.cursors.up.isDown && this.jun.body.blocked.down) {
-            this.jun.body.setVelocityY(-500);
+            this.jun.body.setVelocityY(-450);
         }
 
+        // 동료 추적 선형 보간 처리법
         if (gameData.hasTinman && this.tinman) {
-            this.tinman.x = Phaser.Math.Linear(this.tinman.x, this.jun.x - 40, 0.1);
+            this.tinman.x = Phaser.Math.Linear(this.tinman.x, this.jun.x - 35, 0.1);
             this.tinman.y = Phaser.Math.Linear(this.tinman.y, this.jun.y, 0.1);
         }
     }
@@ -119,30 +267,27 @@ class BaseStage extends Phaser.Scene {
     }
 
     createStageContent() {}
+    onStoryComplete() {}
     updateStage() {}
 }
 
 // ==========================================
-// --- [ 10개 라운드 개별 구현 ] ---
+// --- [ 10개 라운드 상세 구현부 ] ---
 // ==========================================
 
 // 라운드 1: 숲에서 양철이랑 친구되기
 class Stage1 extends BaseStage {
     constructor() { super('Stage1'); this.bgColor = 0x228B22; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("준! 숲 속에 멈춰있는 양철 나무꾼에게 다가가서 말을 걸어봐.");
-        
-        this.targetTinman = this.add.rectangle(600, 500, 32, 48, 0xaaaaaa);
+        this.targetTinman = this.add.rectangle(600, 350, 32, 48, 0xaaaaaa);
         this.physics.add.existing(this.targetTinman);
-        this.targetTinman.body.setCollideWorldBounds(true);
         
         this.physics.add.overlap(this.jun, this.targetTinman, () => {
             gameData.hasTinman = true;
             this.targetTinman.destroy();
-            this.setupPlayer(); 
-            if (this.ui) this.ui.setDialogue("양철이가 동료가 되었다! 함께 미로를 통과하자. (오른쪽 끝 노란문으로 이동)");
+            this.setupPlayer(); // 양철 동료화 연동 동적 재소환
             
-            this.exit = this.add.rectangle(780, 300, 40, 600, 0xffff00, 0.5);
+            this.exit = this.add.rectangle(780, 300, 40, 600, 0xffff00, 0.4);
             this.physics.add.existing(this.exit, true);
             this.physics.add.overlap(this.jun, this.exit, () => this.completeStage('Stage2'));
         });
@@ -151,23 +296,20 @@ class Stage1 extends BaseStage {
 
 // 라운드 2: 양철과 함께 간단한 미로 함께 건너기
 class Stage2 extends BaseStage {
-    constructor() { super('Stage2'); this.bgColor = 0x555555; }
+    constructor() { super('Stage2'); this.bgColor = 0x444444; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("양철이와 미로를 통과해! 검은 벽에 닿으면 시작점으로 워프돼.");
-        
         this.walls = this.add.group();
-        let w1 = this.add.rectangle(400, 200, 600, 20, 0x000000);
-        let w2 = this.add.rectangle(400, 400, 600, 20, 0x000000);
+        let w1 = this.add.rectangle(400, 180, 620, 30, 0x000000);
+        let w2 = this.add.rectangle(400, 380, 620, 30, 0x000000);
         this.physics.add.existing(w1, true);
         this.physics.add.existing(w2, true);
-        this.walls.add(w1);
-        this.walls.add(w2);
+        this.walls.add(w1); this.walls.add(w2);
 
-        this.jun.setPosition(50, 100);
+        this.jun.setPosition(50, 80);
         this.exit = this.add.rectangle(750, 500, 50, 50, 0xffff00);
         this.physics.add.existing(this.exit, true);
 
-        this.physics.add.collider(this.jun, this.walls, () => this.jun.setPosition(50, 100));
+        this.physics.add.collider(this.jun, this.walls, () => this.jun.setPosition(50, 80));
         this.physics.add.overlap(this.jun, this.exit, () => this.completeStage('Stage3'));
     }
 }
@@ -177,17 +319,12 @@ class Stage3 extends BaseStage {
     constructor() { super('Stage3'); this.bgColor = 0xff4500; }
     createStageContent() {
         this.jun.body.setAllowGravity(false);
-        this.jun.body.setVelocity(0);
-        this.jun.setPosition(200, 300);
-        
-        this.add.rectangle(600, 250, 32, 48, 0xff0000); 
-        this.add.rectangle(650, 350, 32, 48, 0x00ff00); 
-        
-        if (this.ui) this.ui.setDialogue("빌런 맥스 & 버튼 등장! 순발력 대결 중... 잠시만 버텨!");
-        this.time.delayedCall(3000, () => {
-             if (this.ui) this.ui.setDialogue("대결 승리! 화산을 지나 용암 지대로 진입합니다.");
-             this.time.delayedCall(1500, () => this.completeStage('Stage4'));
-        });
+        this.jun.setPosition(200, 250);
+        this.add.rectangle(600, 200, 32, 48, 0xff0000); // 맥스 (빨강)
+        this.add.rectangle(650, 300, 32, 48, 0x00ff00); // 버튼 (초록)
+    }
+    onStoryComplete() {
+        this.time.delayedCall(2500, () => this.completeStage('Stage4'));
     }
     handlePlayerMovement() {}
 }
@@ -196,74 +333,60 @@ class Stage3 extends BaseStage {
 class Stage4 extends BaseStage {
     constructor() { super('Stage4'); this.bgColor = 0x8b0000; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("위험해! 빨간 용암 바닥을 피해 갈색 발판을 딛고 탈출해!");
-        
         this.lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
         this.physics.add.existing(this.lava, true);
 
         this.platforms = this.add.group();
-        let p1 = this.add.rectangle(150, 500, 120, 20, 0x884400);
-        let p2 = this.add.rectangle(350, 420, 120, 20, 0x884400);
-        let p3 = this.add.rectangle(550, 340, 120, 20, 0x884400);
-        let p4 = this.add.rectangle(720, 250, 120, 20, 0x884400);
-        
-        this.physics.add.existing(p1, true);
-        this.physics.add.existing(p2, true);
-        this.physics.add.existing(p3, true);
-        this.physics.add.existing(p4, true);
-        
-        this.platforms.add(p1); this.platforms.add(p2); this.platforms.add(p3); this.platforms.add(p4);
+        let positions = [[150, 480], [350, 400], [550, 320], [720, 240]];
+        positions.forEach(pos => {
+            let p = this.add.rectangle(pos[0], pos[1], 120, 20, 0x884400);
+            this.physics.add.existing(p, true);
+            this.platforms.add(p);
+        });
 
-        this.jun.setPosition(100, 400);
-        this.exit = this.add.rectangle(750, 180, 50, 50, 0xffff00);
+        this.jun.setPosition(100, 350);
+        this.exit = this.add.rectangle(750, 160, 50, 50, 0xffff00);
         this.physics.add.existing(this.exit, true);
 
         this.physics.add.collider(this.jun, this.platforms);
-        this.physics.add.overlap(this.jun, this.lava, () => this.jun.setPosition(100, 400));
+        this.physics.add.overlap(this.jun, this.lava, () => this.jun.setPosition(100, 350));
         this.physics.add.overlap(this.jun, this.exit, () => this.completeStage('Stage5'));
     }
 }
 
 // 라운드 5: 맥스+버튼보다 용암 빨리건너기 게임
 class Stage5 extends BaseStage {
-    constructor() { super('Stage5'); this.bgColor = 0x660000; }
+    constructor() { super('Stage5'); this.bgColor = 0x550000; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("맥스와의 용암 레이싱! 맥스(빨강)보다 먼저 우측 탈출구에 도달해!");
-        
         this.lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
         this.physics.add.existing(this.lava, true);
 
         this.platforms = this.add.group();
-        let p1 = this.add.rectangle(150, 500, 120, 20, 0x884400);
-        let p2 = this.add.rectangle(350, 420, 120, 20, 0x884400);
-        let p3 = this.add.rectangle(550, 340, 120, 20, 0x884400);
-        let p4 = this.add.rectangle(720, 250, 120, 20, 0x884400);
-        
-        this.physics.add.existing(p1, true);
-        this.physics.add.existing(p2, true);
-        this.physics.add.existing(p3, true);
-        this.physics.add.existing(p4, true);
-        
-        this.platforms.add(p1); this.platforms.add(p2); this.platforms.add(p3); this.platforms.add(p4);
+        let positions = [[150, 480], [350, 400], [550, 320], [720, 240]];
+        positions.forEach(pos => {
+            let p = this.add.rectangle(pos[0], pos[1], 120, 20, 0x884400);
+            this.physics.add.existing(p, true);
+            this.platforms.add(p);
+        });
 
-        this.jun.setPosition(100, 400);
-        this.exit = this.add.rectangle(750, 180, 50, 50, 0xffff00);
+        this.jun.setPosition(100, 350);
+        this.exit = this.add.rectangle(750, 160, 50, 50, 0xffff00);
         this.physics.add.existing(this.exit, true);
 
-        // 경쟁자 맥스 배치
-        this.maxVillain = this.add.rectangle(100, 400, 32, 48, 0xff0000);
+        this.maxVillain = this.add.rectangle(100, 350, 32, 48, 0xff0000);
         this.physics.add.existing(this.maxVillain);
-        this.maxVillain.body.setVelocityX(130);
 
         this.physics.add.collider(this.jun, this.platforms);
         this.physics.add.collider(this.maxVillain, this.platforms);
-        this.physics.add.overlap(this.jun, this.lava, () => this.jun.setPosition(100, 400));
+        this.physics.add.overlap(this.jun, this.lava, () => this.jun.setPosition(100, 350));
         
         this.physics.add.overlap(this.maxVillain, this.exit, () => {
-             if (this.ui) this.ui.setDialogue("맥스가 먼저 탈출했다! 패배.. 재도전!");
              this.scene.restart();
         });
         this.physics.add.overlap(this.jun, this.exit, () => this.completeStage('Stage6'));
+    }
+    onStoryComplete() {
+        if(this.maxVillain && this.maxVillain.body) this.maxVillain.body.setVelocityX(145);
     }
 }
 
@@ -273,13 +396,11 @@ class Stage6 extends BaseStage {
     createStageContent() {
         this.cardsCollected = 0;
         this.jun.body.setAllowGravity(false); 
-        this.jun.setPosition(400, 300);
-        
-        if (this.ui) this.ui.setDialogue(`흩어진 카드 5장을 수집해! (0/5)`);
+        this.jun.setPosition(400, 250);
 
         this.cards = this.add.group();
         for(let i=0; i<5; i++) {
-            let card = this.add.rectangle(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 20, 30, 0xffffff);
+            let card = this.add.rectangle(Phaser.Math.Between(60, 740), Phaser.Math.Between(120, 400), 20, 30, 0xffffff);
             this.physics.add.existing(card, true);
             this.cards.add(card);
         }
@@ -287,7 +408,7 @@ class Stage6 extends BaseStage {
         this.physics.add.overlap(this.jun, this.cards, (player, card) => {
             card.destroy();
             this.cardsCollected++;
-            if (this.ui) this.ui.setDialogue(`흩어진 카드 5장을 수집해! (${this.cardsCollected}/5)`);
+            if (this.ui) this.ui.setDialogueVisible(false); // 수집 대사 초기화 가림막
             if(this.cardsCollected >= 5) this.completeStage('Stage7');
         });
     }
@@ -305,29 +426,29 @@ class Stage6 extends BaseStage {
 class Stage7 extends BaseStage {
     constructor() { super('Stage7'); this.bgColor = 0x87ceeb; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("하늘에서 원숭이들이 레이저를 쏩니다! 10초 동안 버티세요!");
-        this.jun.setPosition(400, 500);
-        
-        let ground = this.add.rectangle(400, 550, 800, 20, 0x884400);
+        this.jun.setPosition(400, 380);
+        let ground = this.add.rectangle(400, 440, 800, 20, 0x884400);
         this.physics.add.existing(ground, true);
         this.physics.add.collider(this.jun, ground);
 
         this.lasers = this.add.group();
+    }
+    onStoryComplete() {
         this.laserEvent = this.time.addEvent({
-            delay: 800,
+            delay: 750,
             callback: () => {
                 let x = Phaser.Math.Between(50, 750);
-                let laser = this.add.rectangle(x, 100, 10, 40, 0xff0000);
+                let laser = this.add.rectangle(x, 50, 8, 40, 0xff0000);
                 this.physics.add.existing(laser);
                 laser.body.setAllowGravity(false);
-                laser.body.setVelocityY(350);
+                laser.body.setVelocityY(380);
                 this.lasers.add(laser);
             },
-            repeat: 11
+            repeat: 12
         });
 
         this.physics.add.overlap(this.jun, this.lasers, () => {
-            this.laserEvent.destroy();
+            if(this.laserEvent) this.laserEvent.destroy();
             this.scene.restart();
         });
 
@@ -341,13 +462,11 @@ class Stage8 extends BaseStage {
     createStageContent() {
         this.keysCollected = 0;
         this.jun.body.setAllowGravity(false);
-        this.jun.setPosition(400, 300);
-        
-        if (this.ui) this.ui.setDialogue("성 안 정원입니다. 숨겨진 노란 열쇠 5개를 확보하세요! (0/5)");
+        this.jun.setPosition(400, 250);
 
         this.keys = this.add.group();
         for(let i=0; i<5; i++) {
-            let k = this.add.rectangle(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 25, 25, 0xffff00);
+            let k = this.add.rectangle(Phaser.Math.Between(60, 740), Phaser.Math.Between(120, 400), 25, 25, 0xffff00);
             this.physics.add.existing(k, true);
             this.keys.add(k);
         }
@@ -355,7 +474,6 @@ class Stage8 extends BaseStage {
         this.physics.add.overlap(this.jun, this.keys, (player, keyObj) => {
             keyObj.destroy();
             this.keysCollected++;
-            if (this.ui) this.ui.setDialogue(`성 안 정원입니다. 숨겨진 노란 열쇠 5개를 확보하세요! (${this.keysCollected}/5)`);
             if(this.keysCollected >= 5) this.completeStage('Stage9');
         });
     }
@@ -374,19 +492,17 @@ class Stage9 extends BaseStage {
     constructor() { super('Stage9'); this.bgColor = 0x708090; }
     createStageContent() {
         this.jun.body.setAllowGravity(false);
-        if (this.ui) this.ui.setDialogue("잠입 미션! 감시병의 시야(빨간 원)를 피해 갈색 보물상자를 터치해!");
-        this.jun.setPosition(80, 500);
+        this.jun.setPosition(80, 380);
 
-        this.vision = this.add.circle(400, 300, 110, 0xff0000, 0.25);
+        this.vision = this.add.circle(400, 250, 120, 0xff0000, 0.2);
         this.physics.add.existing(this.vision, true);
-        this.add.rectangle(400, 300, 32, 48, 0xff0000); 
+        this.add.rectangle(400, 250, 32, 48, 0xff0000); // 초소 경비병 고정
 
-        this.chest = this.add.rectangle(720, 120, 45, 45, 0x8b4513);
+        this.chest = this.add.rectangle(720, 150, 45, 45, 0x8b4513);
         this.physics.add.existing(this.chest, true);
 
         this.physics.add.overlap(this.jun, this.vision, () => {
-             this.jun.setPosition(80, 500);
-             if (this.ui) this.ui.setDialogue("경비병에게 발각되었습니다! 처음부터 다시 조심히 이동하세요.");
+             this.jun.setPosition(80, 380);
         });
         this.physics.add.overlap(this.jun, this.chest, () => this.completeStage('Stage10'));
     }
@@ -404,24 +520,21 @@ class Stage9 extends BaseStage {
 class Stage10 extends BaseStage {
     constructor() { super('Stage10'); this.bgColor = 0x4b0082; }
     createStageContent() {
-        if (this.ui) this.ui.setDialogue("마지막 결전! 점프한 뒤 내려오면서 마법사(보라색)의 머리를 3번 밟아!");
         gameData.bossHp = 3;
 
-        let floor = this.add.rectangle(400, 550, 800, 20, 0x333333);
+        let floor = this.add.rectangle(400, 440, 800, 20, 0x333333);
         this.physics.add.existing(floor, true);
         this.physics.add.collider(this.jun, floor);
 
-        this.wizard = this.add.rectangle(600, 400, 64, 96, 0x800080);
+        this.wizard = this.add.rectangle(600, 300, 64, 96, 0x800080);
         this.physics.add.existing(this.wizard);
         this.wizard.body.setAllowGravity(false);
-
-        this.tweens.add({ targets: this.wizard, y: 220, duration: 1800, yoyo: true, repeat: -1 });
 
         this.physics.add.overlap(this.jun, this.wizard, () => {
             if(this.jun.body.velocity.y > 0) { 
                 gameData.bossHp--;
                 if (this.ui) this.ui.updateStatus();
-                this.jun.body.setVelocityY(-450); 
+                this.jun.body.setVelocityY(-400); 
                 
                 this.wizard.setFillStyle(0xffffff);
                 this.time.delayedCall(150, () => this.wizard.setFillStyle(0x800080));
@@ -430,6 +543,9 @@ class Stage10 extends BaseStage {
             }
         });
     }
+    onStoryComplete() {
+        this.tweens.add({ targets: this.wizard, y: 150, duration: 1500, yoyo: true, repeat: -1 });
+    }
 }
 
 // --- [ 엔딩 크레딧 Scene ] ---
@@ -437,26 +553,27 @@ class EndingScene extends Phaser.Scene {
     constructor() { super('EndingScene'); }
     create() {
         this.add.rectangle(400, 300, 800, 600, 0x000000);
-        this.add.text(400, 300, "축하합니다!\n오즈의 마법사 성에 도달하여\n모든 소원을 이루었습니다!", { 
-            fontSize: '36px', 
-            fill: '#fff', 
+        this.add.text(400, 260, "축하합니다!", { fontSize: '42px', fill: '#ffff00', fontStyle: 'bold' }).setOrigin(0.5);
+        this.add.text(400, 360, "오즈의 마법사를 쓰러뜨리고 성에 도달하여\n마침내 진정한 소원권을 손에 넣었습니다.\n\n\"진정한 마법은 이미 네 안에 있어.\"", { 
+            fontSize: '22px', 
+            fill: '#ffffff', 
             align: 'center',
-            lineSpacing: 15
+            lineSpacing: 12
         }).setOrigin(0.5);
     }
 }
 
-// --- [ 게임 기동 설정 ] ---
+// --- [ 게임 핵심 기동 및 씬 시퀀스 세팅 ] ---
 const config = {
     type: Phaser.AUTO,
     width: 800,
     height: 600,
-    backgroundColor: '#2d2d2d',
+    backgroundColor: '#111111',
     parent: 'game-container', 
     pixelArt: true,
     physics: {
         default: 'arcade',
-        arcade: { gravity: { y: 1000 }, debug: false }
+        arcade: { gravity: { y: 900 }, debug: false }
     },
     scene: [UIScene, Stage1, Stage2, Stage3, Stage4, Stage5, Stage6, Stage7, Stage8, Stage9, Stage10, EndingScene]
 };
