@@ -6,12 +6,11 @@
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
     <style>
         body { margin: 0; background-color: #000; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
-        canvas { border: 4px solid #fff; image-rendering: pixelated; } /* 픽셀 아트 스타일 세팅 */
+        canvas { border: 4px solid #fff; image-rendering: pixelated; }
     </style>
 </head>
 <body>
 
-<!-- 게임이 그려질 공간 확보 -->
 <div id="game-container"></div>
 
 <script>
@@ -29,15 +28,13 @@ class UIScene extends Phaser.Scene {
     constructor() { super({ key: 'UIScene' }); }
 
     create() {
-        // 상단 알림 NPC 텍스트 박스
         this.add.rectangle(400, 50, 780, 80, 0x000000, 0.7).setStrokeStyle(2, 0xffffff);
         this.npcText = this.add.text(30, 30, '', { fontSize: '18px', fill: '#fff', wordWrap: { width: 740 } });
         
-        // 우측 상단 상태 표시
         this.statusText = this.add.text(640, 100, '', { fontSize: '16px', fill: '#ffff00' });
         this.updateStatus();
         
-        // UI 설정이 끝나면 첫 번째 스테이지를 병렬 실행
+        // UI 세팅 완료 후 1스테이지 실행
         this.scene.launch('Stage1');
     }
 
@@ -74,14 +71,17 @@ class BaseStage extends Phaser.Scene {
     }
 
     setupPlayer() {
-        // 주인공 준 (파란색 박스)
-        this.jun = this.physics.add.rectangle(100, 500, 32, 48, 0x0000ff);
-        this.jun.setCollideWorldBounds(true);
+        // 준 생성 및 물리 등록
+        this.jun = this.add.rectangle(100, 500, 32, 48, 0x0000ff);
+        this.physics.add.existing(this.jun);
+        this.jun.body.setCollideWorldBounds(true);
+        
         this.cursors = this.input.keyboard.createCursorKeys();
         
-        // 동료 양철이 (회색 박스)
+        // 양철이 동료 합류 여부 체크
         if (gameData.hasTinman) {
-            this.tinman = this.physics.add.rectangle(70, 500, 32, 48, 0xaaaaaa);
+            this.tinman = this.add.rectangle(70, 500, 32, 48, 0xaaaaaa);
+            this.physics.add.existing(this.tinman);
             this.tinman.body.setAllowGravity(false);
         }
     }
@@ -89,20 +89,18 @@ class BaseStage extends Phaser.Scene {
     handlePlayerMovement() {
         if (!this.jun || !this.jun.body) return;
 
-        // 기본 횡스크롤 플랫포머 조작
         if (this.cursors.left.isDown) {
-            this.jun.setVelocityX(-200);
+            this.jun.body.setVelocityX(-200);
         } else if (this.cursors.right.isDown) {
-            this.jun.setVelocityX(200);
+            this.jun.body.setVelocityX(200);
         } else {
-            this.jun.setVelocityX(0);
+            this.jun.body.setVelocityX(0);
         }
 
         if (this.cursors.up.isDown && this.jun.body.blocked.down) {
-            this.jun.setVelocityY(-500);
+            this.jun.body.setVelocityY(-500);
         }
 
-        // 양철이 따라오기 AI
         if (gameData.hasTinman && this.tinman) {
             this.tinman.x = Phaser.Math.Linear(this.tinman.x, this.jun.x - 40, 0.1);
             this.tinman.y = Phaser.Math.Linear(this.tinman.y, this.jun.y, 0.1);
@@ -133,13 +131,15 @@ class Stage1 extends BaseStage {
     constructor() { super('Stage1'); this.bgColor = 0x228B22; }
     createStageContent() {
         if (this.ui) this.ui.setDialogue("준! 숲 속에 멈춰있는 양철 나무꾼에게 다가가서 말을 걸어봐.");
-        this.targetTinman = this.physics.add.rectangle(600, 500, 32, 48, 0xaaaaaa);
-        this.targetTinman.setCollideWorldBounds(true);
+        
+        this.targetTinman = this.add.rectangle(600, 500, 32, 48, 0xaaaaaa);
+        this.physics.add.existing(this.targetTinman);
+        this.targetTinman.body.setCollideWorldBounds(true);
         
         this.physics.add.overlap(this.jun, this.targetTinman, () => {
             gameData.hasTinman = true;
             this.targetTinman.destroy();
-            this.setupPlayer(); // 양철이 활성화 포함 재배치
+            this.setupPlayer(); 
             if (this.ui) this.ui.setDialogue("양철이가 동료가 되었다! 함께 미로를 통과하자. (오른쪽 끝 노란문으로 이동)");
             
             this.exit = this.add.rectangle(780, 300, 40, 600, 0xffff00, 0.5);
@@ -154,9 +154,14 @@ class Stage2 extends BaseStage {
     constructor() { super('Stage2'); this.bgColor = 0x555555; }
     createStageContent() {
         if (this.ui) this.ui.setDialogue("양철이와 미로를 통과해! 검은 벽에 닿으면 시작점으로 워프돼.");
-        this.walls = this.physics.add.staticGroup();
-        this.walls.create(400, 200, 600, 20, 0x000000);
-        this.walls.create(400, 400, 600, 20, 0x000000);
+        
+        this.walls = this.add.group();
+        let w1 = this.add.rectangle(400, 200, 600, 20, 0x000000);
+        let w2 = this.add.rectangle(400, 400, 600, 20, 0x000000);
+        this.physics.add.existing(w1, true);
+        this.physics.add.existing(w2, true);
+        this.walls.add(w1);
+        this.walls.add(w2);
 
         this.jun.setPosition(50, 100);
         this.exit = this.add.rectangle(750, 500, 50, 50, 0xffff00);
@@ -171,10 +176,12 @@ class Stage2 extends BaseStage {
 class Stage3 extends BaseStage {
     constructor() { super('Stage3'); this.bgColor = 0xff4500; }
     createStageContent() {
-        this.physics.world.gravity.y = 0;
+        this.jun.body.setAllowGravity(false);
+        this.jun.body.setVelocity(0);
         this.jun.setPosition(200, 300);
-        this.add.rectangle(600, 250, 32, 48, 0xff0000); // 맥스
-        this.add.rectangle(650, 350, 32, 48, 0x00ff00); // 버튼
+        
+        this.add.rectangle(600, 250, 32, 48, 0xff0000); 
+        this.add.rectangle(650, 350, 32, 48, 0x00ff00); 
         
         if (this.ui) this.ui.setDialogue("빌런 맥스 & 버튼 등장! 순발력 대결 중... 잠시만 버텨!");
         this.time.delayedCall(3000, () => {
@@ -190,14 +197,22 @@ class Stage4 extends BaseStage {
     constructor() { super('Stage4'); this.bgColor = 0x8b0000; }
     createStageContent() {
         if (this.ui) this.ui.setDialogue("위험해! 빨간 용암 바닥을 피해 갈색 발판을 딛고 탈출해!");
+        
         this.lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
         this.physics.add.existing(this.lava, true);
 
-        this.platforms = this.physics.add.staticGroup();
-        this.platforms.create(150, 500, 120, 20, 0x884400);
-        this.platforms.create(350, 420, 120, 20, 0x884400);
-        this.platforms.create(550, 340, 120, 20, 0x884400);
-        this.platforms.create(720, 250, 120, 20, 0x884400);
+        this.platforms = this.add.group();
+        let p1 = this.add.rectangle(150, 500, 120, 20, 0x884400);
+        let p2 = this.add.rectangle(350, 420, 120, 20, 0x884400);
+        let p3 = this.add.rectangle(550, 340, 120, 20, 0x884400);
+        let p4 = this.add.rectangle(720, 250, 120, 20, 0x884400);
+        
+        this.physics.add.existing(p1, true);
+        this.physics.add.existing(p2, true);
+        this.physics.add.existing(p3, true);
+        this.physics.add.existing(p4, true);
+        
+        this.platforms.add(p1); this.platforms.add(p2); this.platforms.add(p3); this.platforms.add(p4);
 
         this.jun.setPosition(100, 400);
         this.exit = this.add.rectangle(750, 180, 50, 50, 0xffff00);
@@ -214,22 +229,31 @@ class Stage5 extends BaseStage {
     constructor() { super('Stage5'); this.bgColor = 0x660000; }
     createStageContent() {
         if (this.ui) this.ui.setDialogue("맥스와의 용암 레이싱! 맥스(빨강)보다 먼저 우측 탈출구에 도달해!");
+        
         this.lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
         this.physics.add.existing(this.lava, true);
 
-        this.platforms = this.physics.add.staticGroup();
-        this.platforms.create(150, 500, 120, 20, 0x884400);
-        this.platforms.create(350, 420, 120, 20, 0x884400);
-        this.platforms.create(550, 340, 120, 20, 0x884400);
-        this.platforms.create(720, 250, 120, 20, 0x884400);
+        this.platforms = this.add.group();
+        let p1 = this.add.rectangle(150, 500, 120, 20, 0x884400);
+        let p2 = this.add.rectangle(350, 420, 120, 20, 0x884400);
+        let p3 = this.add.rectangle(550, 340, 120, 20, 0x884400);
+        let p4 = this.add.rectangle(720, 250, 120, 20, 0x884400);
+        
+        this.physics.add.existing(p1, true);
+        this.physics.add.existing(p2, true);
+        this.physics.add.existing(p3, true);
+        this.physics.add.existing(p4, true);
+        
+        this.platforms.add(p1); this.platforms.add(p2); this.platforms.add(p3); this.platforms.add(p4);
 
         this.jun.setPosition(100, 400);
         this.exit = this.add.rectangle(750, 180, 50, 50, 0xffff00);
         this.physics.add.existing(this.exit, true);
 
-        // 경쟁자 맥스 소환 및 자동 이동
-        this.maxVillain = this.physics.add.rectangle(100, 400, 32, 48, 0xff0000);
-        this.maxVillain.setVelocityX(130);
+        // 경쟁자 맥스 배치
+        this.maxVillain = this.add.rectangle(100, 400, 32, 48, 0xff0000);
+        this.physics.add.existing(this.maxVillain);
+        this.maxVillain.body.setVelocityX(130);
 
         this.physics.add.collider(this.jun, this.platforms);
         this.physics.add.collider(this.maxVillain, this.platforms);
@@ -243,19 +267,21 @@ class Stage5 extends BaseStage {
     }
 }
 
-// 라운드 6: 보물찾기 카드5장 빨리찾기 게임 (탑다운 뷰 조작)
+// 라운드 6: 보물찾기 카드5장 빨리찾기 게임
 class Stage6 extends BaseStage {
     constructor() { super('Stage6'); this.bgColor = 0xdeb887; }
     createStageContent() {
         this.cardsCollected = 0;
-        this.physics.world.gravity.y = 0; // 탑다운 탐색을 위해 중력 해제
+        this.jun.body.setAllowGravity(false); 
         this.jun.setPosition(400, 300);
         
         if (this.ui) this.ui.setDialogue(`흩어진 카드 5장을 수집해! (0/5)`);
 
-        this.cards = this.physics.add.staticGroup();
+        this.cards = this.add.group();
         for(let i=0; i<5; i++) {
-            this.cards.create(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 20, 30, 0xffffff);
+            let card = this.add.rectangle(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 20, 30, 0xffffff);
+            this.physics.add.existing(card, true);
+            this.cards.add(card);
         }
 
         this.physics.add.overlap(this.jun, this.cards, (player, card) => {
@@ -265,13 +291,13 @@ class Stage6 extends BaseStage {
             if(this.cardsCollected >= 5) this.completeStage('Stage7');
         });
     }
-    handlePlayerMovement() { // 8방향 자유 이동으로 오버라이딩
+    handlePlayerMovement() { 
         if (!this.jun || !this.jun.body) return;
-        this.jun.setVelocity(0);
-        if (this.cursors.left.isDown) this.jun.setVelocityX(-250);
-        if (this.cursors.right.isDown) this.jun.setVelocityX(250);
-        if (this.cursors.up.isDown) this.jun.setVelocityY(-250);
-        if (this.cursors.down.isDown) this.jun.setVelocityY(250);
+        this.jun.body.setVelocity(0);
+        if (this.cursors.left.isDown) this.jun.body.setVelocityX(-250);
+        if (this.cursors.right.isDown) this.jun.body.setVelocityX(250);
+        if (this.cursors.up.isDown) this.jun.body.setVelocityY(-250);
+        if (this.cursors.down.isDown) this.jun.body.setVelocityY(250);
     }
 }
 
@@ -286,14 +312,16 @@ class Stage7 extends BaseStage {
         this.physics.add.existing(ground, true);
         this.physics.add.collider(this.jun, ground);
 
-        this.lasers = this.physics.add.group();
+        this.lasers = this.add.group();
         this.laserEvent = this.time.addEvent({
             delay: 800,
             callback: () => {
                 let x = Phaser.Math.Between(50, 750);
-                let laser = this.lasers.create(x, 100, 10, 40, 0xff0000);
+                let laser = this.add.rectangle(x, 100, 10, 40, 0xff0000);
+                this.physics.add.existing(laser);
                 laser.body.setAllowGravity(false);
-                laser.setVelocityY(350);
+                laser.body.setVelocityY(350);
+                this.lasers.add(laser);
             },
             repeat: 11
         });
@@ -307,19 +335,21 @@ class Stage7 extends BaseStage {
     }
 }
 
-// 라운드 8: 성 안 정원에서 열쇠찾기 게임 (탑다운 조작)
+// 라운드 8: 성 안 정원에서 열쇠찾기 게임
 class Stage8 extends BaseStage {
     constructor() { super('Stage8'); this.bgColor = 0x32cd32; }
     createStageContent() {
         this.keysCollected = 0;
-        this.physics.world.gravity.y = 0;
+        this.jun.body.setAllowGravity(false);
         this.jun.setPosition(400, 300);
         
         if (this.ui) this.ui.setDialogue("성 안 정원입니다. 숨겨진 노란 열쇠 5개를 확보하세요! (0/5)");
 
-        this.keys = this.physics.add.staticGroup();
+        this.keys = this.add.group();
         for(let i=0; i<5; i++) {
-            this.keys.create(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 25, 25, 0xffff00);
+            let k = this.add.rectangle(Phaser.Math.Between(50, 750), Phaser.Math.Between(150, 550), 25, 25, 0xffff00);
+            this.physics.add.existing(k, true);
+            this.keys.add(k);
         }
 
         this.physics.add.overlap(this.jun, this.keys, (player, keyObj) => {
@@ -331,11 +361,11 @@ class Stage8 extends BaseStage {
     }
     handlePlayerMovement() {
         if (!this.jun || !this.jun.body) return;
-        this.jun.setVelocity(0);
-        if (this.cursors.left.isDown) this.jun.setVelocityX(-250);
-        if (this.cursors.right.isDown) this.jun.setVelocityX(250);
-        if (this.cursors.up.isDown) this.jun.setVelocityY(-250);
-        if (this.cursors.down.isDown) this.jun.setVelocityY(250);
+        this.jun.body.setVelocity(0);
+        if (this.cursors.left.isDown) this.jun.body.setVelocityX(-250);
+        if (this.cursors.right.isDown) this.jun.body.setVelocityX(250);
+        if (this.cursors.up.isDown) this.jun.body.setVelocityY(-250);
+        if (this.cursors.down.isDown) this.jun.body.setVelocityY(250);
     }
 }
 
@@ -343,14 +373,13 @@ class Stage8 extends BaseStage {
 class Stage9 extends BaseStage {
     constructor() { super('Stage9'); this.bgColor = 0x708090; }
     createStageContent() {
-        this.physics.world.gravity.y = 0;
+        this.jun.body.setAllowGravity(false);
         if (this.ui) this.ui.setDialogue("잠입 미션! 감시병의 시야(빨간 원)를 피해 갈색 보물상자를 터치해!");
         this.jun.setPosition(80, 500);
 
-        // 감시 감지 영역
         this.vision = this.add.circle(400, 300, 110, 0xff0000, 0.25);
         this.physics.add.existing(this.vision, true);
-        this.add.rectangle(400, 300, 32, 48, 0xff0000); // 병사 고정 본체
+        this.add.rectangle(400, 300, 32, 48, 0xff0000); 
 
         this.chest = this.add.rectangle(720, 120, 45, 45, 0x8b4513);
         this.physics.add.existing(this.chest, true);
@@ -363,11 +392,11 @@ class Stage9 extends BaseStage {
     }
     handlePlayerMovement() {
         if (!this.jun || !this.jun.body) return;
-        this.jun.setVelocity(0);
-        if (this.cursors.left.isDown) this.jun.setVelocityX(-200);
-        if (this.cursors.right.isDown) this.jun.setVelocityX(200);
-        if (this.cursors.up.isDown) this.jun.setVelocityY(-200);
-        if (this.cursors.down.isDown) this.jun.setVelocityY(200);
+        this.jun.body.setVelocity(0);
+        if (this.cursors.left.isDown) this.jun.body.setVelocityX(-200);
+        if (this.cursors.right.isDown) this.jun.body.setVelocityX(200);
+        if (this.cursors.up.isDown) this.jun.body.setVelocityY(-200);
+        if (this.cursors.down.isDown) this.jun.body.setVelocityY(200);
     }
 }
 
@@ -382,18 +411,17 @@ class Stage10 extends BaseStage {
         this.physics.add.existing(floor, true);
         this.physics.add.collider(this.jun, floor);
 
-        this.wizard = this.physics.add.rectangle(600, 400, 64, 96, 0x800080);
+        this.wizard = this.add.rectangle(600, 400, 64, 96, 0x800080);
+        this.physics.add.existing(this.wizard);
         this.wizard.body.setAllowGravity(false);
 
-        // 보스 위아래 왕복 이동 패턴
         this.tweens.add({ targets: this.wizard, y: 220, duration: 1800, yoyo: true, repeat: -1 });
 
         this.physics.add.overlap(this.jun, this.wizard, () => {
-            // 하강 중(점프 후 떨어질 때) 충돌 시 유효 타격 판정
             if(this.jun.body.velocity.y > 0) { 
                 gameData.bossHp--;
                 if (this.ui) this.ui.updateStatus();
-                this.jun.setVelocityY(-450); // 타격 시 반동으로 점프
+                this.jun.body.setVelocityY(-450); 
                 
                 this.wizard.setFillStyle(0xffffff);
                 this.time.delayedCall(150, () => this.wizard.setFillStyle(0x800080));
@@ -418,19 +446,18 @@ class EndingScene extends Phaser.Scene {
     }
 }
 
-// --- [ 게임 핵심 인스턴스 기동 설정 ] ---
+// --- [ 게임 기동 설정 ] ---
 const config = {
     type: Phaser.AUTO,
     width: 800,
     height: 600,
     backgroundColor: '#2d2d2d',
-    parent: 'game-container', // HTML 공간 지정 연동
+    parent: 'game-container', 
     pixelArt: true,
     physics: {
         default: 'arcade',
         arcade: { gravity: { y: 1000 }, debug: false }
     },
-    // 등록된 모든 씬 리스트 (Phaser 엔진 규격 연동 순서 정렬)
     scene: [UIScene, Stage1, Stage2, Stage3, Stage4, Stage5, Stage6, Stage7, Stage8, Stage9, Stage10, EndingScene]
 };
 
