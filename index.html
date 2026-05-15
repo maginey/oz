@@ -64,7 +64,6 @@ const storyScripts = {
     ]
 };
 
-// 스테이지별 배경 색상 세팅
 const stageColors = {
     1: '#228B22', 2: '#444444', 3: '#ff4500', 4: '#8b0000', 5: '#550000',
     6: '#deb887', 7: '#87ceeb', 8: '#32cd32', 9: '#708090', 10: '#4b0082'
@@ -76,38 +75,34 @@ class MainGameScene extends Phaser.Scene {
     }
 
     create() {
-        // [인게임 상태 변수 초기화]
         this.currentStage = 1;
         this.hasTinman = false;
         this.bossHp = 3;
         this.isDialogueActive = false;
-        this.stageObjects = []; // 매 스테이지마다 새로 생성되는 오브젝트 저장소
+        this.stageObjects = []; 
 
-        // [플레이어(준) 생성]
+        // [플레이어 준 생성]
         this.jun = this.add.rectangle(100, 450, 32, 48, 0x0000ff);
         this.physics.add.existing(this.jun);
         this.jun.body.setCollideWorldBounds(true);
 
-        // [동료(양철) 생성 - 초기에는 숨김]
+        // [동료 양철이 생성 - 대기 상태]
         this.tinman = this.add.rectangle(70, 450, 32, 48, 0xaaaaaa);
         this.physics.add.existing(this.tinman);
         this.tinman.body.setAllowGravity(false);
         this.tinman.setVisible(false);
 
-        // 키보드 입력 설정
         this.cursors = this.input.keyboard.createCursorKeys();
 
-        // [영구 UI 레이어 생성]
+        // UI 레이어
         this.dialogueBox = this.add.rectangle(400, 500, 760, 130, 0x000000, 0.9).setStrokeStyle(2, 0xffffff).setScrollFactor(0).setDepth(100);
         this.nameText = this.add.text(60, 445, '', { fontSize: '20px', fill: '#00ffff', fontStyle: 'bold' }).setScrollFactor(0).setDepth(101);
         this.messageText = this.add.text(60, 485, '', { fontSize: '17px', fill: '#ffffff', wordWrap: { width: 680 } }).setScrollFactor(0).setDepth(101);
         this.hintText = this.add.text(660, 550, '[Space] 넘기기', { fontSize: '12px', fill: '#888888' }).setScrollFactor(0).setDepth(101);
         this.statusText = this.add.text(630, 20, '', { fontSize: '16px', fill: '#ffff00', fontStyle: 'bold' }).setScrollFactor(0).setDepth(100);
 
-        // 대사창 기본 숨김
         this.toggleDialogue(false);
 
-        // 스페이스바 이벤트 리스너 등록
         this.input.keyboard.on('keydown-SPACE', () => {
             if (this.isDialogueActive) {
                 if (this.isTyping) {
@@ -118,38 +113,31 @@ class MainGameScene extends Phaser.Scene {
             }
         });
 
-        // 1스테이지 기동
         this.startStage(1);
     }
 
-    // 스테이지 전환 및 초기화 핵심 함수
     startStage(stageNum) {
         this.currentStage = stageNum;
         
-        // 1. 기존 스테이지 오브젝트 완전 삭제
         this.stageObjects.forEach(obj => { if(obj) obj.destroy(); });
         this.stageObjects = [];
 
-        // 2. 만점 달성 시 엔딩 처리
         if (this.currentStage > 10) {
             this.showEnding();
             return;
         }
 
-        // 3. 스테이지별 물리/조작 세팅 (특정 맵은 탑다운 8방향 뷰로 전환)
         let isTopDown = (this.currentStage === 2 || this.currentStage === 6 || this.currentStage === 8 || this.currentStage === 9);
         this.physics.world.gravity.y = isTopDown ? 0 : 900;
         this.jun.body.setAllowGravity(!isTopDown);
         this.jun.body.setVelocity(0);
 
-        // 4. 위치 재정렬
         if (isTopDown) {
             this.jun.setPosition(100, 250);
         } else {
             this.jun.setPosition(100, 400);
         }
 
-        // 5. 동료 양철이 노출 여부 동적 갱신
         if (this.hasTinman) {
             this.tinman.setVisible(true);
             this.tinman.setPosition(this.jun.x - 35, this.jun.y);
@@ -157,15 +145,12 @@ class MainGameScene extends Phaser.Scene {
             this.tinman.setVisible(false);
         }
 
-        // 6. 스탯창 및 배경색 변경
         this.cameras.main.setBackgroundColor(stageColors[this.currentStage]);
         this.updateStatusUI();
 
-        // 7. 스토리 대사창 실행
         this.triggerStory(storyScripts[this.currentStage]);
     }
 
-    // 대사 연출 진입 함수
     triggerStory(scriptArray) {
         this.dialogueQueue = [...scriptArray];
         this.isDialogueActive = true;
@@ -177,7 +162,7 @@ class MainGameScene extends Phaser.Scene {
         if (this.dialogueQueue.length === 0) {
             this.isDialogueActive = false;
             this.toggleDialogue(false);
-            this.buildStageContent(); // 대사가 끝나면 비로소 미니게임 요소 배치
+            this.buildStageContent(); 
             return;
         }
 
@@ -220,25 +205,24 @@ class MainGameScene extends Phaser.Scene {
         this.statusText.setText(`STAGE: ${this.currentStage}/10\nBOSS HP: ${this.bossHp}`);
     }
 
-    // ==========================================
-    // --- [ 각 스테이지별 미니게임 빌더 ] ---
-    // ==========================================
     buildStageContent() {
         let current = this.currentStage;
 
-        // 라운드 1: 양철이 구출
+        // [버그 수정 완료] 라운드 1: 양철이 구출 구역
         if (current === 1) {
+            // 구조 대상 양철이를 배치하고 월드 경계 충돌을 켜서 바닥에 안착시킴
             let target = this.add.rectangle(650, 450, 32, 48, 0xaaaaaa);
             this.physics.add.existing(target);
+            target.body.setCollideWorldBounds(true); // <--- 추락 방지 핵심 패치!
             this.stageObjects.push(target);
 
             let overlapGeo = this.physics.add.overlap(this.jun, target, () => {
+                if(!target.active) return;
                 this.hasTinman = true;
                 target.destroy();
                 this.tinman.setVisible(true);
-                this.physics.world.removeCollider(overlapGeo);
 
-                // 탈출구 배치
+                // 탈출 문 생성
                 let door = this.add.rectangle(770, 300, 40, 600, 0xffff00, 0.4);
                 this.physics.add.existing(door, true);
                 this.stageObjects.push(door);
@@ -246,7 +230,7 @@ class MainGameScene extends Phaser.Scene {
             });
         }
         
-        // 라운드 2: 미로 건너기 (탑다운)
+        // 라운드 2: 미로 건너기
         else if (current === 2) {
             let w1 = this.add.rectangle(400, 160, 600, 30, 0x000000);
             let w2 = this.add.rectangle(400, 360, 600, 30, 0x000000);
@@ -262,7 +246,7 @@ class MainGameScene extends Phaser.Scene {
             this.physics.add.overlap(this.jun, door, () => this.startStage(3));
         }
 
-        // 라운드 3: 화산 앞 대결 (연출 자동 통과)
+        // 라운드 3: 화산 앞 대결 (자동 통과 연출)
         else if (current === 3) {
             let villain1 = this.add.rectangle(550, 250, 32, 48, 0xff0000);
             let villain2 = this.add.rectangle(620, 250, 32, 48, 0x00ff00);
@@ -271,7 +255,7 @@ class MainGameScene extends Phaser.Scene {
             this.time.delayedCall(2500, () => this.startStage(4));
         }
 
-        // 라운드 4: 용암 뛰어넘기 (플랫포머)
+        // 라운드 4: 용암 뛰어넘기
         else if (current === 4) {
             let lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
             this.physics.add.existing(lava, true);
@@ -294,7 +278,7 @@ class MainGameScene extends Phaser.Scene {
             this.physics.add.overlap(this.jun, door, () => this.startStage(5));
         }
 
-        // 라운드 5: 맥스보다 용암 빨리 건너기 (레이싱)
+        // 라운드 5: 용암 레이싱
         else if (current === 5) {
             let lava = this.add.rectangle(400, 590, 800, 20, 0xff0000);
             this.physics.add.existing(lava, true);
@@ -312,7 +296,6 @@ class MainGameScene extends Phaser.Scene {
             this.physics.add.existing(door, true);
             this.stageObjects.push(door);
 
-            // 빌런 맥스 소환 및 자동 전진 공격
             this.maxVillain = this.add.rectangle(100, 400, 32, 48, 0xff0000);
             this.physics.add.existing(this.maxVillain);
             this.maxVillain.body.setVelocityX(140);
@@ -322,11 +305,11 @@ class MainGameScene extends Phaser.Scene {
             this.physics.add.collider(this.maxVillain, pGroup);
             this.physics.add.overlap(this.jun, lava, () => this.jun.setPosition(100, 400));
             
-            this.physics.add.overlap(this.maxVillain, door, () => this.startStage(5)); // 지면 5라운드 재도전
+            this.physics.add.overlap(this.maxVillain, door, () => this.startStage(5)); 
             this.physics.add.overlap(this.jun, door, () => this.startStage(6));
         }
 
-        // 라운드 6: 마법 카드 5장 줍기 (탑다운)
+        // 라운드 6: 마법 카드 수집
         else if (current === 6) {
             this.itemsLeft = 5;
             let cardsGroup = this.add.group();
@@ -345,7 +328,7 @@ class MainGameScene extends Phaser.Scene {
             });
         }
 
-        // 라운드 7: 탄막 피하기 (플랫포머)
+        // 라운드 7: 탄막 피하기
         else if (current === 7) {
             let floor = this.add.rectangle(400, 500, 800, 20, 0x884400);
             this.physics.add.existing(floor, true);
@@ -354,7 +337,6 @@ class MainGameScene extends Phaser.Scene {
 
             this.lasers = this.add.group();
             
-            // 0.7초 주기로 랜덤 낙하 레이저 투하
             this.laserTimer = this.time.addEvent({
                 delay: 700,
                 callback: () => {
@@ -371,7 +353,7 @@ class MainGameScene extends Phaser.Scene {
 
             this.physics.add.overlap(this.jun, this.lasers, () => {
                 if(this.laserTimer) this.laserTimer.destroy();
-                this.startStage(7); // 맞으면 초기화 재시작
+                this.startStage(7); 
             });
 
             this.time.delayedCall(10000, () => {
@@ -380,7 +362,7 @@ class MainGameScene extends Phaser.Scene {
             });
         }
 
-        // 라운드 8: 황금 열쇠 5개 수집 (탑다운)
+        // 라운드 8: 황금 열쇠 수집
         else if (current === 8) {
             this.itemsLeft = 5;
             let keysGroup = this.add.group();
@@ -399,7 +381,7 @@ class MainGameScene extends Phaser.Scene {
             });
         }
 
-        // 라운드 9: 감시병 잠입 작전 (탑다운)
+        // 라운드 9: 감시병 잠입
         else if (current === 9) {
             let vision = this.add.circle(400, 250, 120, 0xff0000, 0.25);
             this.physics.add.existing(vision, true);
@@ -414,7 +396,7 @@ class MainGameScene extends Phaser.Scene {
             this.physics.add.overlap(this.jun, chest, () => this.startStage(10));
         }
 
-        // 라운드 10: 최종 보스 오즈전 (플랫포머)
+        // 라운드 10: 최종 오즈전
         else if (current === 10) {
             this.bossHp = 3;
             this.updateStatusUI();
@@ -429,15 +411,13 @@ class MainGameScene extends Phaser.Scene {
             this.wizard.body.setAllowGravity(false);
             this.stageObjects.push(this.wizard);
 
-            // 상하 왕복 이동 트윈 가동
             this.tweens.add({ targets: this.wizard, y: 150, duration: 1500, yoyo: true, repeat: -1 });
 
             this.physics.add.overlap(this.jun, this.wizard, () => {
-                // 머리를 아래 방향으로 밟았을 때만 대미지 타격 인정
                 if (this.jun.body.velocity.y > 0) {
                     this.bossHp--;
                     this.updateStatusUI();
-                    this.jun.body.setVelocityY(-400); // 밟고 나서 반동 점프
+                    this.jun.body.setVelocityY(-400); 
                     
                     this.wizard.setFillStyle(0xffffff);
                     this.time.delayedCall(150, () => this.wizard.setFillStyle(0x800080));
@@ -450,9 +430,7 @@ class MainGameScene extends Phaser.Scene {
         }
     }
 
-    // [매 프레임 단위 메인 조작 제어 루프]
     update() {
-        // 대사 출력 연출 중일 때는 움직임 정지 및 스킵 차단
         if (this.isDialogueActive) {
             this.jun.body.setVelocity(0);
             this.tinman.body.setVelocity(0);
@@ -462,7 +440,6 @@ class MainGameScene extends Phaser.Scene {
         let isTopDown = (this.currentStage === 2 || this.currentStage === 6 || this.currentStage === 8 || this.currentStage === 9);
 
         if (isTopDown) {
-            // 탑다운 전용 8방향 자유 기동
             this.jun.body.setVelocity(0);
             if (this.cursors.left.isDown) this.jun.body.setVelocityX(-250);
             else if (this.cursors.right.isDown) this.jun.body.setVelocityX(250);
@@ -470,7 +447,6 @@ class MainGameScene extends Phaser.Scene {
             if (this.cursors.up.isDown) this.jun.body.setVelocityY(-250);
             else if (this.cursors.down.isDown) this.jun.body.setVelocityY(250);
         } else {
-            // 기본 플랫폼 가로 조작 및 점프 기동
             if (this.cursors.left.isDown) this.jun.body.setVelocityX(-200);
             else if (this.cursors.right.isDown) this.jun.body.setVelocityX(200);
             else this.jun.body.setVelocityX(0);
@@ -480,7 +456,6 @@ class MainGameScene extends Phaser.Scene {
             }
         }
 
-        // 동료 보간 알고리즘 (준을 자연스럽게 쫓아다님)
         if (this.hasTinman && this.tinman.visible) {
             this.tinman.x = Phaser.Math.Linear(this.tinman.x, this.jun.x - 35, 0.15);
             this.tinman.y = Phaser.Math.Linear(this.tinman.y, this.jun.y, 0.15);
@@ -496,7 +471,6 @@ class MainGameScene extends Phaser.Scene {
     }
 }
 
-// --- [ 게임 핵심 실행 컨피그 ] ---
 const config = {
     type: Phaser.AUTO,
     width: 800,
@@ -508,7 +482,7 @@ const config = {
         default: 'arcade',
         arcade: { gravity: { y: 900 }, debug: false }
     },
-    scene: [MainGameScene] // 단 하나의 메인 씬만 사용하여 충돌 원천 배제
+    scene: [MainGameScene]
 };
 
 const game = new Phaser.Game(config);
